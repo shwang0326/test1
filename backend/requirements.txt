@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+youtube-transcript-api
+anthropic
+notion-client
+python-dotenv
+httpx

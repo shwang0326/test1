@@ -1,0 +1,28 @@
+# 환경변수 (API 키 포함 — 절대 올리지 말것)
+.env
+backend/.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# 테스트용 임시 파일
+backend/test_*.py
+backend/notion_result.txt
+notion_result.txt
+
+# Claude Code 설정
+.claude/
+
+# IDE
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT-Notion Sync Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #06060e;
+      --surface: rgba(255,255,255,0.045);
+      --surface-hover: rgba(255,255,255,0.07);
+      --border: rgba(255,255,255,0.08);
+      --border-focus: rgba(0,212,255,0.5);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent-purple: #7c3aed;
+      --accent-cyan: #06b6d4;
+      --neon: #00d4ff;
+      --success: #10b981;
+      --danger: #f87171;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated background blobs ── */
+    .bg {
+      position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    }
+    .blob {
+      position: absolute; border-radius: 50%;
+      filter: blur(90px); opacity: 0.12;
+    }
+    .blob-1 {
+      width: 700px; height: 700px;
+      background: var(--accent-purple);
+      top: -250px; left: -150px;
+      animation: float1 10s ease-in-out infinite;
+    }
+    .blob-2 {
+      width: 550px; height: 550px;
+      background: var(--accent-cyan);
+      top: 40%; right: -120px;
+      animation: float2 12s ease-in-out infinite;
+    }
+    .blob-3 {
+      width: 450px; height: 450px;
+      background: #ec4899;
+      bottom: -80px; left: 35%;
+      animation: float3 9s ease-in-out infinite;
+    }
+    @keyframes float1 {
+      0%,100% { transform: translate(0,0) scale(1); }
+      40%      { transform: translate(40px,-60px) scale(1.06); }
+      70%      { transform: translate(-20px,30px) scale(0.94); }
+    }
+    @keyframes float2 {
+      0%,100% { transform: translate(0,0) scale(1); }
+      35%      { transform: translate(-30px,50px) scale(1.04); }
+      70%      { transform: translate(25px,-20px) scale(0.97); }
+    }
+    @keyframes float3 {
+      0%,100% { transform: translate(0,0) scale(1); }
+      50%      { transform: translate(-40px,-40px) scale(1.08); }
+    }
+
+    /* ── Layout ── */
+    .wrap {
+      position: relative; z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 52px 20px 100px;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 56px; }
+
+    .logo-row {
+      display: inline-flex; align-items: center; gap: 14px; margin-bottom: 18px;
+    }
+    .logo-icon {
+      width: 52px; height: 52px;
+      background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      box-shadow: 0 0 32px rgba(124,58,237,0.5);
+    }
+    h1 {
+      font-size: clamp(1.9rem, 4.5vw, 2.6rem);
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 0%, var(--neon) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+    }
+    .tagline {
+      color: var(--muted); font-size: 1rem; line-height: 1.6;
+    }
+
+    /* ── Glass card ── */
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+    }
+
+    /* ── Input card ── */
+    .input-card { padding: 32px 36px 28px; margin-bottom: 28px; }
+
+    .input-label {
+      font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); margin-bottom: 12px;
+    }
+    .input-row { display: flex; gap: 10px; }
+
+    .url-input {
+      flex: 1;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 1rem;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .url-input::placeholder { color: rgba(148,163,184,0.45); }
+    .url-input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+    }
+    .url-input:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-analyze {
+      padding: 14px 26px;
+      background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+      border: none; border-radius: 12px;
+      color: #fff; font-size: 0.95rem; font-weight: 700;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer; white-space: nowrap;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 22px rgba(124,58,237,0.45);
+      position: relative; overflow: hidden;
+    }
+    .btn-analyze::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.18), transparent);
+      opacity: 0; transition: opacity 0.2s;
+    }
+    .btn-analyze:hover:not(:disabled)::after { opacity: 1; }
+    .btn-analyze:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 0 36px rgba(124,58,237,0.65), 0 0 64px rgba(6,182,212,0.25);
+    }
+    .btn-analyze:active:not(:disabled) { transform: translateY(0); }
+    .btn-analyze:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .error-msg {
+      margin-top: 12px; color: var(--danger);
+      font-size: 0.875rem; display: none;
+    }
+
+    /* ── Progress card ── */
+    .progress-card { padding: 36px; margin-bottom: 28px; display: none; }
+
+    .progress-label {
+      text-align: center; font-size: 0.8rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--muted); margin-bottom: 36px;
+    }
+
+    .steps { display: flex; align-items: flex-start; justify-content: center; }
+
+    .step {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      flex: 1; min-width: 80px; position: relative;
+    }
+    .step:not(:last-child)::after {
+      content: '';
+      position: absolute; top: 19px;
+      left: calc(50% + 22px); right: calc(-50% + 22px);
+      height: 2px;
+      background: rgba(255,255,255,0.1);
+      transition: background 0.5s;
+    }
+    .step.done:not(:last-child)::after,
+    .step.active:not(:last-child)::after {
+      background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan));
+    }
+
+    .step-icon {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: rgba(255,255,255,0.06);
+      border: 2px solid rgba(255,255,255,0.1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      position: relative; z-index: 1;
+      transition: border-color 0.4s, background 0.4s, box-shadow 0.4s;
+    }
+    .step.active .step-icon {
+      border-color: var(--neon);
+      box-shadow: 0 0 22px rgba(0,212,255,0.55);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    .step.done .step-icon {
+      background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+      border-color: transparent;
+      box-shadow: 0 0 16px rgba(124,58,237,0.4);
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 22px rgba(0,212,255,0.55); }
+      50%      { box-shadow: 0 0 40px rgba(0,212,255,0.9); }
+    }
+
+    .step-lbl {
+      font-size: 0.72rem; font-weight: 500; text-align: center;
+      color: rgba(148,163,184,0.5); transition: color 0.3s;
+    }
+    .step.active .step-lbl { color: var(--neon); }
+    .step.done  .step-lbl { color: var(--text); }
+
+    /* ── Result card ── */
+    .result-card { display: none; margin-bottom: 28px; }
+
+    .result-top {
+      display: flex; gap: 22px; padding: 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    .thumb-wrap { flex-shrink: 0; }
+    .thumb {
+      width: 170px; height: 96px; object-fit: cover;
+      border-radius: 10px; border: 1px solid var(--border);
+      display: block;
+    }
+    .result-meta { flex: 1; min-width: 0; }
+    .result-title {
+      font-size: 1.15rem; font-weight: 700; line-height: 1.4;
+      margin-bottom: 8px;
+      display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .one-liner {
+      color: var(--neon); font-size: 0.92rem;
+      line-height: 1.55; font-style: italic;
+    }
+    .kw-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .kw {
+      padding: 3px 10px;
+      background: rgba(124,58,237,0.18);
+      border: 1px solid rgba(124,58,237,0.3);
+      border-radius: 20px; font-size: 0.73rem;
+      color: #c4b5fd; font-weight: 600;
+    }
+
+    .result-body { padding: 24px 28px 28px; display: flex; flex-direction: column; gap: 20px; }
+
+    .sec {
+      background: rgba(255,255,255,0.028);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 14px; padding: 20px 22px;
+    }
+    .sec-title {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--muted); margin-bottom: 14px;
+    }
+
+    /* timeline */
+    .tl { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .tl-item { display: flex; gap: 12px; align-items: flex-start; }
+    .tl-time {
+      font-size: 0.78rem; font-weight: 700; font-family: monospace;
+      color: var(--neon); background: rgba(0,212,255,0.1);
+      border-radius: 4px; padding: 2px 8px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .tl-content { font-size: 0.9rem; line-height: 1.55; }
+
+    /* detailed */
+    .detail-text {
+      font-size: 0.9rem; line-height: 1.75;
+      color: rgba(226,232,240,0.9); white-space: pre-wrap;
+    }
+
+    /* actions */
+    .act { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+    .act-item { display: flex; gap: 10px; align-items: flex-start; }
+    .act-check {
+      width: 18px; height: 18px; border-radius: 4px;
+      border: 2px solid var(--success); flex-shrink: 0; margin-top: 2px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--success); font-size: 0.65rem; font-weight: 800;
+    }
+    .act-text { font-size: 0.9rem; line-height: 1.5; }
+
+    /* notion btn */
+    .notion-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      color: var(--text); font-size: 0.88rem; font-weight: 500;
+      text-decoration: none;
+      transition: background 0.2s, transform 0.2s;
+      align-self: flex-start;
+    }
+    .notion-btn:hover {
+      background: rgba(255,255,255,0.09);
+      transform: translateY(-1px);
+    }
+    .notion-err { font-size: 0.82rem; color: var(--danger); }
+
+    /* ── History ── */
+    .history { margin-top: 64px; display: none; }
+    .history-hdr {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.12em; color: var(--muted); margin-bottom: 18px;
+    }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .hcard {
+      padding: 16px; cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .hcard:hover { transform: translateY(-3px); border-color: rgba(255,255,255,0.16); }
+    .hcard-img {
+      width: 100%; height: 108px; object-fit: cover;
+      border-radius: 8px; margin-bottom: 12px; display: block;
+    }
+    .hcard-title {
+      font-size: 0.88rem; font-weight: 600; margin-bottom: 4px;
+      display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .hcard-sum {
+      font-size: 0.78rem; color: var(--muted);
+      display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .hcard-date { font-size: 0.72rem; color: rgba(148,163,184,0.4); margin-top: 8px; }
+
+    /* ── Log panel ── */
+    .log-panel {
+      margin-top: 40px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .log-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px;
+      background: rgba(255,255,255,0.04);
+      cursor: pointer;
+      user-select: none;
+    }
+    .log-header-left { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .log-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .log-dot.active { background: var(--success); box-shadow: 0 0 8px var(--success); animation: blink 1s ease-in-out infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .log-toggle { font-size: 0.75rem; color: var(--muted); }
+    .log-body {
+      background: rgba(0,0,0,0.4);
+      padding: 16px 20px;
+      max-height: 280px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.78rem;
+      line-height: 1.7;
+      display: none;
+    }
+    .log-body.open { display: block; }
+    .log-line { color: rgba(148,163,184,0.8); }
+    .log-line.err { color: #f87171; }
+    .log-line.warn { color: #fbbf24; }
+    .log-line.info { color: #86efac; }
+    .log-clear { background: none; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: var(--muted); font-size: 0.72rem; padding: 3px 10px; cursor: pointer; }
+    .log-clear:hover { border-color: rgba(255,255,255,0.3); color: var(--text); }
+
+    /* ── Responsive ── */
+    @media (max-width: 580px) {
+      .input-row { flex-direction: column; }
+      .result-top { flex-direction: column; }
+      .thumb { width: 100%; height: auto; }
+      .step:not(:last-child)::after { display: none; }
+      .step-lbl { font-size: 0.62rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-row">
+      <div class="logo-icon">⚡</div>
+      <h1>YT-Notion Sync</h1>
+    </div>
+    <p class="tagline">유튜브 영상을 AI로 분석하고 노션에 자동 저장합니다</p>
+  </header>
+
+  <!-- Input -->
+  <div class="glass input-card" id="inputCard">
+    <div class="input-label">YouTube URL</div>
+    <div class="input-row">
+      <input id="urlInput" class="url-input" type="text"
+        placeholder="https://www.youtube.com/watch?v=..."
+        autocomplete="off" spellcheck="false" />
+      <button id="analyzeBtn" class="btn-analyze" onclick="startAnalysis()">
+        분석 시작 ✨
+      </button>
+    </div>
+    <div class="error-msg" id="errMsg"></div>
+  </div>
+
+  <!-- Progress -->
+  <div class="glass progress-card" id="progressCard">
+    <div class="progress-label">분석 진행 중...</div>
+    <div class="steps">
+      <div class="step" id="s1">
+        <div class="step-icon">📄</div>
+        <span class="step-lbl">자막 추출</span>
+      </div>
+      <div class="step" id="s2">
+        <div class="step-icon">🤖</div>
+        <span class="step-lbl">AI 요약</span>
+      </div>
+      <div class="step" id="s3">
+        <div class="step-icon">📓</div>
+        <span class="step-lbl">노션 저장</span>
+      </div>
+      <div class="step" id="s4">
+        <div class="step-icon">✅</div>
+        <span class="step-lbl">완료</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="glass result-card" id="resultCard">
+    <div class="result-top">
+      <div class="thumb-wrap">
+        <img class="thumb" id="rThumb" src="" alt="thumbnail" />
+      </div>
+      <div class="result-meta">
+        <div class="result-title" id="rTitle"></div>
+        <div class="one-liner" id="rOneLine"></div>
+        <div class="kw-row" id="rKeywords"></div>
+      </div>
+    </div>
+    <div class="result-body">
+
+      <!-- Timeline -->
+      <div class="sec" id="secTimeline">
+        <div class="sec-title">📍 타임라인 요약</div>
+        <ul class="tl" id="tlList"></ul>
+      </div>
+
+      <!-- Detailed -->
+      <div class="sec">
+        <div class="sec-title">📝 상세 분석</div>
+        <div class="detail-text" id="rDetail"></div>
+      </div>
+
+      <!-- Actions -->
+      <div class="sec" id="secActions">
+        <div class="sec-title">✅ 액션 아이템</div>
+        <ul class="act" id="actList"></ul>
+      </div>
+
+      <!-- Notion link -->
+      <div id="notionSlot"></div>
+
+    </div>
+  </div>
+
+  <!-- Log Panel -->
+  <div class="log-panel" id="logPanel">
+    <div class="log-header" onclick="toggleLog()">
+      <div class="log-header-left">
+        <div class="log-dot" id="logDot"></div>
+        <span>서버 로그</span>
+        <button class="log-clear" onclick="event.stopPropagation(); clearLogs()">지우기</button>
+      </div>
+      <span class="log-toggle" id="logToggle">▼ 열기</span>
+    </div>
+    <div class="log-body" id="logBody"></div>
+  </div>
+
+  <!-- History -->
+  <div class="history" id="historySection">
+    <div class="history-hdr">📌 최근 분석 기록</div>
+    <div class="history-grid" id="historyGrid"></div>
+  </div>
+
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const API = '';   // same origin — backend serves frontend at /
+
+  // ── Step indicator ───────────────────────────────────────────────────────
+  function setStep(n) {
+    for (let i = 1; i <= 4; i++) {
+      const el = $('s' + i);
+      el.className = 'step' + (i < n ? ' done' : i === n ? ' active' : '');
+    }
+  }
+
+  // ── Analysis flow ────────────────────────────────────────────────────────
+  async function startAnalysis() {
+    const url = $('urlInput').value.trim();
+    if (!url) { showErr('유튜브 URL을 입력해주세요.'); return; }
+    hideErr();
+
+    setUI(true);
+    $('progressCard').style.display = 'block';
+    $('resultCard').style.display = 'none';
+    setStep(1);
+    startLogPolling();
+
+    // Animate steps while waiting for API
+    const timers = [
+      setTimeout(() => setStep(2), 2800),
+      setTimeout(() => setStep(3), 14000),
+    ];
+
+    try {
+      const res = await fetch(`${API}/api/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ youtube_url: url }),
+      });
+
+      timers.forEach(clearTimeout);
+
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(e.detail || `서버 오류 (${res.status})`);
+      }
+
+      const data = await res.json();
+      setStep(4);
+      stopLogPolling();
+      await sleep(500);
+
+      renderResult(data);
+      saveHistory(data);
+
+    } catch (err) {
+      timers.forEach(clearTimeout);
+      stopLogPolling();
+      $('progressCard').style.display = 'none';
+      showErr(err.message || '분석 중 오류가 발생했습니다.');
+      setUI(false);
+    }
+  }
+
+  function setUI(busy) {
+    $('analyzeBtn').disabled = busy;
+    $('urlInput').disabled = busy;
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // ── Render result ────────────────────────────────────────────────────────
+  function renderResult(data) {
+    const s = data.summary || {};
+
+    $('rThumb').src = data.thumbnail || '';
+    $('rTitle').textContent = data.title || '';
+    $('rOneLine').textContent = s.one_line_summary || '';
+
+    // Keywords
+    $('rKeywords').innerHTML = (s.keywords || [])
+      .map(k => `<span class="kw">#${esc(k)}</span>`).join('');
+
+    // Timeline
+    const tl = s.timeline || [];
+    $('secTimeline').style.display = tl.length ? '' : 'none';
+    $('tlList').innerHTML = tl.map(t => `
+      <li class="tl-item">
+        <span class="tl-time">${esc(t.time || '')}</span>
+        <span class="tl-content">${esc(t.content || '')}</span>
+      </li>`).join('');
+
+    // Detailed
+    $('rDetail').textContent = s.detailed_summary || '';
+
+    // Actions
+    const acts = s.action_items || [];
+    $('secActions').style.display = acts.length ? '' : 'none';
+    $('actList').innerHTML = acts.map(a => `
+      <li class="act-item">
+        <div class="act-check">✓</div>
+        <span class="act-text">${esc(a)}</span>
+      </li>`).join('');
+
+    // Notion link / error
+    if (data.notion_page_url) {
+      $('notionSlot').innerHTML =
+        `<a class="notion-btn" href="${data.notion_page_url}" target="_blank" rel="noopener">
+           📓 노션에서 보기 →
+         </a>`;
+    } else if (data.notion_error) {
+      $('notionSlot').innerHTML =
+        `<p class="notion-err">⚠️ 노션 저장 실패: ${esc(data.notion_error)}</p>`;
+    } else {
+      $('notionSlot').innerHTML = '';
+    }
+
+    $('progressCard').style.display = 'none';
+    $('resultCard').style.display = 'block';
+    setUI(false);
+    $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function esc(str) {
+    const d = document.createElement('div');
+    d.appendChild(document.createTextNode(String(str)));
+    return d.innerHTML;
+  }
+
+  function showErr(msg) { const e = $('errMsg'); e.textContent = msg; e.style.display = 'block'; }
+  function hideErr()    { $('errMsg').style.display = 'none'; }
+
+  // ── History (localStorage) ───────────────────────────────────────────────
+  const HIST_KEY = 'yt_notion_hist_v1';
+
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { return []; }
+  }
+
+  function saveHistory(data) {
+    const hist = loadHistory().filter(h => h.id !== data.video_id);
+    hist.unshift({
+      id: data.video_id,
+      title: data.title,
+      thumbnail: data.thumbnail,
+      url: data.youtube_url,
+      notion_url: data.notion_page_url,
+      summary: data.summary?.one_line_summary || '',
+      date: new Date().toLocaleDateString('ko-KR'),
+    });
+    localStorage.setItem(HIST_KEY, JSON.stringify(hist.slice(0, 20)));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const hist = loadHistory();
+    const sec  = $('historySection');
+    if (!hist.length) { sec.style.display = 'none'; return; }
+    sec.style.display = '';
+    $('historyGrid').innerHTML = hist.map((h, i) => `
+      <div class="glass hcard" data-i="${i}" onclick="loadHistoryItem(${i})">
+        <img class="hcard-img" src="${esc(h.thumbnail)}" alt="" onerror="this.style.display='none'">
+        <div class="hcard-title">${esc(h.title)}</div>
+        <div class="hcard-sum">${esc(h.summary)}</div>
+        <div class="hcard-date">${esc(h.date)}</div>
+      </div>`).join('');
+  }
+
+  function loadHistoryItem(i) {
+    const h = loadHistory()[i];
+    if (!h) return;
+    $('urlInput').value = h.url;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Enter key support
+  $('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startAnalysis();
+  });
+
+  // ── Log panel ────────────────────────────────────────────────────────────
+  let logOpen = false;
+  let logPolling = null;
+
+  function toggleLog() {
+    logOpen = !logOpen;
+    $('logBody').classList.toggle('open', logOpen);
+    $('logToggle').textContent = logOpen ? '▲ 닫기' : '▼ 열기';
+    if (logOpen) fetchLogs();
+  }
+
+  async function fetchLogs() {
+    try {
+      const r = await fetch('/api/logs');
+      const data = await r.json();
+      renderLogs(data.logs || []);
+    } catch {}
+  }
+
+  function renderLogs(lines) {
+    const body = $('logBody');
+    body.innerHTML = lines.map(line => {
+      const cls = line.includes('[ERROR]') ? 'err'
+                : line.includes('[WARNING]') ? 'warn'
+                : line.includes('[INFO]') ? 'info' : '';
+      return `<div class="log-line ${cls}">${esc(line)}</div>`;
+    }).join('');
+    body.scrollTop = body.scrollHeight;
+  }
+
+  async function clearLogs() {
+    await fetch('/api/logs/clear', {method: 'POST'});
+    $('logBody').innerHTML = '';
+  }
+
+  function startLogPolling() {
+    $('logDot').classList.add('active');
+    if (logPolling) clearInterval(logPolling);
+    logPolling = setInterval(() => { if (logOpen) fetchLogs(); }, 1500);
+  }
+
+  function stopLogPolling() {
+    $('logDot').classList.remove('active');
+    if (logPolling) { clearInterval(logPolling); logPolling = null; }
+    if (logOpen) fetchLogs(); // 최종 로그 한번 더
+  }
+
+  // Init
+  renderHistory();
+</script>
+</body>
+</html>
